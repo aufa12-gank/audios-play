@@ -1,0 +1,375 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AUDIOS - Your Music Space</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-icon">♫</span>
+            <span>AUDIOS</span>
+        </div>
+
+        <p class="menu-label">MENU</p>
+        <button class="nav-item active" onclick="showPage('home', this)">⌂ <span>Home</span></button>
+        <button class="nav-item" onclick="focusSearch(this)">⌕ <span>Search</span></button>
+        <button class="nav-item" onclick="showPage('favorites', this)">♡ <span>Favorites</span></button>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-note">
+                <span>♫</span>
+                <p>Music makes<br>life better.</p>
+            </div>
+            <p class="copyright">AUDIOS © 2026</p>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div>
+                <p class="greeting">YOUR PERSONAL MUSIC SPACE</p>
+                <h2>Welcome to AUDIOS</h2>
+            </div>
+            <div class="profile">A</div>
+        </header>
+
+        <section class="hero" id="homePage">
+            <div class="hero-content">
+                <span class="hero-tag">✦ LISTEN TO YOUR MOOD</span>
+                <h1>Feel every<br><span>moment.</span></h1>
+                <p>Discover your favorite music and enjoy every beat.</p>
+                <button class="hero-button" onclick="document.getElementById('searchInput').focus()">
+                    Explore Music <span>→</span>
+                </button>
+            </div>
+            <div class="hero-decoration">
+                <div class="disc">
+                    <div class="disc-center">♫</div>
+                </div>
+                <div class="floating-note note-one">♪</div>
+                <div class="floating-note note-two">♫</div>
+            </div>
+        </section>
+
+        <section class="search-section" id="searchSection">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">FIND YOUR SOUND</p>
+                    <h2>Search music</h2>
+                </div>
+            </div>
+
+            <div class="search-box">
+                <span>⌕</span>
+                <input id="searchInput" type="text"
+                    placeholder="Search song or artist..."
+                    onkeydown="if(event.key === 'Enter') searchMusic()">
+                <button onclick="searchMusic()">Search</button>
+            </div>
+        </section>
+
+        <section class="music-section">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">YOUR MUSIC COLLECTION</p>
+                    <h2 id="sectionTitle">Discover Music</h2>
+                </div>
+                <span class="result-label" id="resultCount">0 songs</span>
+            </div>
+
+            <div class="music-grid" id="musicGrid">
+                <div class="empty-state">Loading music...</div>
+            </div>
+        </section>
+
+        <footer>
+            <span>♫ AUDIOS</span>
+            <p>Made with ♡ by aufaaqil</p>
+        </footer>
+    </main>
+
+    <div class="player">
+        <div class="now-playing">
+            <img id="playerCover" src="https://placehold.co/100x100/26342b/a3c9ad?text=A" alt="Album cover">
+            <div class="track-info">
+                <h4 id="playerTitle">Choose a song</h4>
+                <p id="playerArtist">Nothing playing</p>
+            </div>
+            <button class="player-fav" id="playerFav" onclick="toggleCurrentFavorite()">♡</button>
+        </div>
+
+        <div class="player-controls">
+            <div class="control-buttons">
+                <button onclick="toggleShuffle()" id="shuffleBtn" title="Shuffle">⤨</button>
+                <button onclick="previousSong()" title="Previous">⏮</button>
+                <button class="play-button" id="playBtn" onclick="togglePlay()">▶</button>
+                <button onclick="nextSong()" title="Next">⏭</button>
+                <button onclick="toggleRepeat()" id="repeatBtn" title="Repeat">↻</button>
+            </div>
+
+            <div class="progress-area">
+                <span id="currentTime">0:00</span>
+                <input type="range" id="progress" min="0" max="30" value="0" oninput="seekMusic(this.value)">
+                <span id="duration">0:30</span>
+            </div>
+        </div>
+
+        <div class="volume-area">
+            <span>🔊</span>
+            <input type="range" min="0" max="1" step="0.01" value="0.7" oninput="audio.volume = this.value">
+        </div>
+    </div>
+
+    <script>
+        const audio = new Audio();
+        audio.volume = 0.7;
+
+        let songs = [];
+        let favorites = JSON.parse(localStorage.getItem("audiosFavorites") || "[]");
+        let currentIndex = -1;
+        let repeat = false;
+        let shuffle = false;
+        let showingFavorites = false;
+
+        const grid = document.getElementById("musicGrid");
+
+        function formatTime(seconds) {
+            if (!Number.isFinite(seconds)) return "0:00";
+            const m = Math.floor(seconds / 60);
+            const s = Math.floor(seconds % 60);
+            return m + ":" + String(s).padStart(2, "0");
+        }
+
+        function escapeHTML(value) {
+            return String(value).replace(/[&<>"']/g, char => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;",
+                '"': "&quot;", "'": "&#039;"
+            })[char]);
+        }
+
+        async function searchMusic(query) {
+            const term = query || document.getElementById("searchInput").value.trim() || "popular music";
+
+            showingFavorites = false;
+            document.getElementById("sectionTitle").textContent =
+                term === "popular music" ? "Discover Music" : "Search Results";
+
+            grid.innerHTML = '<div class="empty-state">Finding your music...</div>';
+
+            try {
+                const url = "https://itunes.apple.com/search?term=" +
+                    encodeURIComponent(term) +
+                    "&entity=song&country=id&limit=30";
+
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Search failed");
+
+                const data = await response.json();
+                songs = data.results.filter(song => song.previewUrl);
+
+                renderSongs(songs);
+            } catch (error) {
+                grid.innerHTML = '<div class="empty-state">Could not load music. Please check your internet connection.</div>';
+            }
+        }
+
+        function renderSongs(list) {
+            grid.innerHTML = "";
+            document.getElementById("resultCount").textContent = list.length + " songs";
+
+            if (!list.length) {
+                grid.innerHTML = '<div class="empty-state">No songs found or previews are unavailable.</div>';
+                return;
+            }
+
+            list.forEach(song => {
+                const index = songs.indexOf(song);
+                const liked = favorites.some(item => item.trackId === song.trackId);
+
+                const card = document.createElement("article");
+                card.className = "music-card";
+
+                card.innerHTML = `
+                    <div class="cover-wrap">
+                        <img src="${song.artworkUrl100.replace("100x100", "400x400")}" alt="Album cover">
+                        <button class="cover-play" onclick="playSong(${index})">▶</button>
+                    </div>
+                    <div class="card-details">
+                        <div>
+                            <h3 title="${escapeHTML(song.trackName)}">${escapeHTML(song.trackName)}</h3>
+                            <p>${escapeHTML(song.artistName)}</p>
+                        </div>
+                        <button class="heart ${liked ? "liked" : ""}" onclick="toggleFavorite(${index})">
+                            ${liked ? "♥" : "♡"}
+                        </button>
+                    </div>
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function playSong(index) {
+            if (!songs[index]) return;
+
+            currentIndex = index;
+            const song = songs[index];
+
+            audio.pause();
+            audio.src = song.previewUrl;
+            audio.currentTime = 0;
+
+            document.getElementById("playerCover").src =
+                song.artworkUrl100.replace("100x100", "400x400");
+            document.getElementById("playerTitle").textContent = song.trackName;
+            document.getElementById("playerArtist").textContent = song.artistName;
+
+            updatePlayerFavorite();
+
+            audio.play().catch(() => {
+                document.getElementById("playBtn").textContent = "▶";
+            });
+        }
+
+        function togglePlay() {
+            if (!audio.src) {
+                if (songs.length) playSong(0);
+                return;
+            }
+
+            if (audio.paused) audio.play();
+            else audio.pause();
+        }
+
+        function nextSong() {
+            if (!songs.length) return;
+
+            let next = currentIndex + 1;
+            if (shuffle && songs.length > 1) {
+                next = Math.floor(Math.random() * songs.length);
+            } else if (next >= songs.length) {
+                next = 0;
+            }
+            playSong(next);
+        }
+
+        function previousSong() {
+            if (!songs.length) return;
+            playSong(currentIndex <= 0 ? songs.length - 1 : currentIndex - 1);
+        }
+
+        function toggleShuffle() {
+            shuffle = !shuffle;
+            document.getElementById("shuffleBtn").classList.toggle("selected", shuffle);
+        }
+
+        function toggleRepeat() {
+            repeat = !repeat;
+            audio.loop = repeat;
+            document.getElementById("repeatBtn").classList.toggle("selected", repeat);
+        }
+
+        function seekMusic(value) {
+            if (audio.src) audio.currentTime = Number(value);
+        }
+
+        audio.addEventListener("timeupdate", () => {
+            if (audio.currentTime >= 30) {
+                audio.pause();
+                audio.currentTime = 30;
+            }
+
+            document.getElementById("progress").value = Math.min(audio.currentTime, 30);
+            document.getElementById("currentTime").textContent = formatTime(Math.min(audio.currentTime, 30));
+        });
+
+        audio.addEventListener("play", () => {
+            document.getElementById("playBtn").textContent = "Ⅱ";
+        });
+
+        audio.addEventListener("pause", () => {
+            document.getElementById("playBtn").textContent = "▶";
+        });
+
+        audio.addEventListener("ended", () => {
+            document.getElementById("playBtn").textContent = "▶";
+        });
+
+        function toggleFavorite(index) {
+            const song = songs[index];
+            if (!song) return;
+
+            const exists = favorites.some(item => item.trackId === song.trackId);
+
+            if (exists) {
+                favorites = favorites.filter(item => item.trackId !== song.trackId);
+            } else {
+                favorites.push(song);
+            }
+
+            saveFavorites();
+            renderSongs(showingFavorites ? favorites : songs);
+            updatePlayerFavorite();
+        }
+
+        function toggleCurrentFavorite() {
+            if (currentIndex < 0 || !songs[currentIndex]) return;
+            toggleFavorite(currentIndex);
+        }
+
+        function saveFavorites() {
+            localStorage.setItem("audiosFavorites", JSON.stringify(favorites));
+        }
+
+        function updatePlayerFavorite() {
+            const song = songs[currentIndex];
+            const button = document.getElementById("playerFav");
+
+            if (!song) {
+                button.textContent = "♡";
+                return;
+            }
+
+            const liked = favorites.some(item => item.trackId === song.trackId);
+            button.textContent = liked ? "♥" : "♡";
+            button.classList.toggle("liked", liked);
+        }
+
+        function showPage(page, button) {
+            document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
+            button.classList.add("active");
+
+            if (page === "home") {
+                document.getElementById("homePage").scrollIntoView({ behavior: "smooth" });
+            }
+        }
+
+        function focusSearch(button) {
+            document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
+            button.classList.add("active");
+            document.getElementById("searchInput").focus();
+            document.getElementById("searchSection").scrollIntoView({ behavior: "smooth" });
+        }
+
+        function showFavorites(button) {
+            document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
+            button.classList.add("active");
+
+            showingFavorites = true;
+            document.getElementById("sectionTitle").textContent = "Your Favorites";
+            renderSongs(favorites);
+            document.querySelector(".music-section").scrollIntoView({ behavior: "smooth" });
+        }
+
+        searchMusic("popular music");
+    </script>
+</body>
+</html>
